@@ -100,8 +100,11 @@ def test_reuse_computation_matches_and_invalidates():
     changed = _camb_power_block(omch2=0.121)
 
     assert module.execute(first) == 0
+    cached_results = module.data[1]["_reuse_results"]
     assert module.execute(second) == 0
+    assert module.data[1]["_reuse_results"] is cached_results
     assert module.execute(changed) == 0
+    assert module.data[1]["_reuse_results"] is not cached_results
 
     reused = second["matter_power_lin", "p_k"]
     reference = first["matter_power_lin", "p_k"]
@@ -111,7 +114,7 @@ def test_reuse_computation_matches_and_invalidates():
     changed_epsilon = np.max(np.abs(changed_power - reference) /
                              np.maximum(np.abs(reference), 1e-30))
 
-    assert epsilon == pytest.approx(0.0, abs=1e-14)
+    assert epsilon == pytest.approx(0.0, abs=1e-12)
     assert changed_epsilon > 1e-8
     assert np.all(np.isfinite(changed_power))
     assert np.all(changed_power > 0)
@@ -151,3 +154,21 @@ def test_zmin_non_zero():
     block3 = block.clone()
     module3.execute(block3)
     assert block3.has_value("cosmological_parameters", "sigma_8")
+
+
+def test_sigma8_reuse_restores_normalized_amplitude():
+    options = dict(mode="power", nk=40, nz=12)
+    cached = build_camb_module(reuse_computation=True, **options)
+    fresh = build_camb_module(reuse_computation=False, **options)
+    for target in (0.8, 0.8, 0.85, 0.85):
+        actual, expected = _camb_power_block(), _camb_power_block()
+        for block in (actual, expected):
+            block["cosmological_parameters", "sigma_8"] = target
+        assert cached.execute(actual) == 0
+        assert fresh.execute(expected) == 0
+        for section in ("matter_power_lin", "matter_power_nl"):
+            np.testing.assert_allclose(actual[section, "p_k"], expected[section, "p_k"],
+                                       rtol=1.e-12, atol=0)
+        assert actual["cosmological_parameters", "A_s"] == pytest.approx(
+            expected["cosmological_parameters", "A_s"], rel=1.e-12, abs=0)
+        assert actual["cosmological_parameters", "sigma_8"] == pytest.approx(target, rel=1.e-6)

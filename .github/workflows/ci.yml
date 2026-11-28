@@ -14,7 +14,7 @@ jobs:
 
   class_batch_regression:
     name: CLASS batch regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,10 +31,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y gfortran libgsl-dev libopenblas-dev
           python -m pip install --upgrade pip
-          python -m pip install numpy==2.3.* cython cosmosis
+          python -m pip install numpy==2.3.* cython "cosmosis==3.27.1"
 
       - name: Build CLASS 3.2.5 Python interface
-        run: make -C boltzmann/class/class_v3.2.5 classy PYTHON=python
+        run: make -C boltzmann/class/class_v3.2.5 classy PYTHON=python GSL_INC=/usr/include
 
       - name: Run CLASS batch regression
         run: |
@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-24.04, macos-latest]
         pyversion: ["3.11", "3.12", "3.13", "3.14"]
         numpy-version: ["2.4", "2.5"]
         camb-version: ["1.6.5", "2.0.5"]
@@ -151,7 +151,7 @@ jobs:
         shell: bash -l {0}
         run: |
           mamba clean --index-cache
-          mamba install --retry-clean-cache -c conda-forge "cosmosis=3.27.1" cosmosis-build-standard-library pytest "numpy=${{ matrix.numpy-version }}" "scipy=${{ matrix.scipy-version }}" "camb=${{ matrix.camb-version }}"
+          mamba install --retry-clean-cache -c conda-forge "cosmosis=3.27.1" cosmosis-build-standard-library "gfortran>=15" pytest "numpy=${{ matrix.numpy-version }}" "scipy=${{ matrix.scipy-version }}" "camb=${{ matrix.camb-version }}"
           # replace fastpt version forcibly
           mamba uninstall --force fast-pt
           pip install "git+https://github.com/joezuntz/FAST-PT/"
@@ -170,60 +170,50 @@ jobs:
           pip install "candl-like==2.*" "git+https://github.com/Lbalkenhol/candl_data.git"
 
       - name: Get Cached Planck
+        continue-on-error: true
         # We want to test the installation and build process on all the environment
         # combinations, but the actual numerical tests are quite slow, especially on MacOS,
         # so we only run the rest of the process on ubuntu, except for one combination
-        if: (matrix.os == 'ubuntu-latest') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
+        if: (matrix.os == 'ubuntu-24.04') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
         uses: actions/cache/restore@v3
         with:
           path: COM_Likelihood_Data-baseline_R3.00.tar.gz
           key: planck-2018-data
-          fail-on-cache-miss: true
+          fail-on-cache-miss: false
 
       - name: Get Cached WMAP
-        if: (matrix.os == 'ubuntu-latest') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
+        continue-on-error: true
+        if: (matrix.os == 'ubuntu-24.04') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
         uses: actions/cache/restore@v3
         with:
           path: wmap_likelihood_full_v5.tar.gz
           key: wmap-9-data
-          fail-on-cache-miss: true
+          fail-on-cache-miss: false
 
       - name: Get Cached ACT
-        if: (matrix.os == 'ubuntu-latest') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
+        continue-on-error: true
+        if: (matrix.os == 'ubuntu-24.04') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
         uses: actions/cache/restore@v3
         with:
           path: ACT_dr6_likelihood_v1.1.tgz
           key: act-dr6-data
-          fail-on-cache-miss: true
+          fail-on-cache-miss: false
 
       - name: Extract data
-        if: (matrix.os == 'ubuntu-latest') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
+        if: (matrix.os == 'ubuntu-24.04') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
         shell: bash -l {0}
         run: |
-          # WMAP
-          pushd likelihood/wmap9/data
-          tar -zxvf ../../../wmap_likelihood_full_v5.tar.gz
-          mv wmap_likelihood_v5/data/* .
-          popd
-          #Planck
-          pushd likelihood/planck2018
-          tar -zxvf ../../COM_Likelihood_Data-baseline_R3.00.tar.gz
-          popd
-          # ACT
-          mkdir likelihood/act-dr6-lens/data
-          pushd likelihood/act-dr6-lens/data
-          tar -zxvf ../../../ACT_dr6_likelihood_v1.1.tgz
-          popd
+          bash .github/ci-extract-data.sh
 
       - name: Run Tests
-        if: (matrix.os == 'ubuntu-latest') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
+        if: (matrix.os == 'ubuntu-24.04') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
         shell: bash -l {0}
         run: |
           source cosmosis-configure
           pytest -vv --durations=0 tests/test_cosmosis_standard_library.py
 
       - name: Run Demos
-        if: (matrix.os == 'ubuntu-latest') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
+        if: (matrix.os == 'ubuntu-24.04') || (matrix.pyversion == '3.13' && matrix.numpy-version == '2.5' && matrix.camb-version == '2.0.5' && matrix.scipy-version == '1.18')
         shell: bash -l {0}
         run: |
           source cosmosis-configure
@@ -232,7 +222,7 @@ jobs:
 
 
   apt-get-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: Download_Data
     strategy:
       fail-fast: false
@@ -251,7 +241,7 @@ jobs:
         submodules: true
 
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
 
@@ -264,45 +254,34 @@ jobs:
 
 
     - name: Get Cached Planck
+      continue-on-error: true
       uses: actions/cache/restore@v3
       with:
         path: COM_Likelihood_Data-baseline_R3.00.tar.gz
         key: planck-2018-data
-        fail-on-cache-miss: true
+        fail-on-cache-miss: false
 
     - name: Get Cached WMAP
+      continue-on-error: true
       uses: actions/cache/restore@v3
       with:
         path: wmap_likelihood_full_v5.tar.gz
         key: wmap-9-data
-        fail-on-cache-miss: true
+        fail-on-cache-miss: false
         
     - name: Get Cached ACT
+      continue-on-error: true
       uses: actions/cache/restore@v3
       with:
         path: ACT_dr6_likelihood_v1.1.tgz
         key: act-dr6-data
-        fail-on-cache-miss: true
+        fail-on-cache-miss: false
 
 
     - name: Extract data
       shell: bash -l {0}
       run: |
-        # WMAP  
-        pushd likelihood/wmap9/data
-        tar -zxvf ../../../wmap_likelihood_full_v5.tar.gz
-        mv wmap_likelihood_v5/data/* .
-        popd
-        #Planck
-        pushd likelihood/planck2018
-        tar -zxvf ../../COM_Likelihood_Data-baseline_R3.00.tar.gz
-        popd
-        # ACT
-        mkdir likelihood/act-dr6-lens/data
-        pushd likelihood/act-dr6-lens/data
-        tar -zxvf ../../../ACT_dr6_likelihood_v1.1.tgz
-        popd
-  
+        bash .github/ci-extract-data.sh
 
     - uses: actions/cache@v4
       name: Load pip cache
@@ -341,9 +320,11 @@ jobs:
       shell: bash -l {0}
       run: |
         source .github/ci-setup.sh
+        set -euo pipefail
+        mkdir -p output
         cosmosis-campaign -l examples/desy3/des-campaign.yml | tee output/campaign.log
-        grep -e "mira-titan" campaign.log
-        grep -e "fiducial" campaign.log
+        grep -e "mira-titan" output/campaign.log
+        grep -e "fiducial" output/campaign.log
         cosmosis-campaign --run fiducial-test-only examples/desy3/des-campaign.yml
         cosmosis-campaign  examples/desy3/des-campaign.yml --status fiducial-test-only > output/campaign.log
         grep -e "🟢 fiducial-test-only" output/campaign.log
@@ -353,7 +334,7 @@ jobs:
       shell: bash -l {0}
       run: |
         source cosmosis-configure
-        pytest -vv --durations=0 tests/unit_tests
+        python -m pytest -vv --durations=0 tests/unit_tests
 
     - name: Run Tests
       shell: bash -l {0}

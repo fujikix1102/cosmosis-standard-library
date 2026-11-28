@@ -822,6 +822,8 @@ def execute(block, config):
             reuse_key = _make_reuse_key(block, p, more_config)
             if more_config["reuse_computation"] and reuse_key == more_config["_reuse_key"]:
                 r = more_config["_reuse_results"]
+                if block.has_value(cosmo, "sigma_8"):
+                    block[cosmo, "A_s"] = r.Params.InitPower.As
             else:
                 r = camb.get_results(p)
                 if block.has_value(cosmo, 'sigma_8'):

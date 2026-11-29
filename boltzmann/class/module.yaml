@@ -39,6 +39,12 @@ explanation: |4
 
     The CosmoSIS team packaged this module into cosmosis form so any issues
     running it here please ask us first.
+
+    For pipelines that vary parameters used only by later likelihood modules,
+    set ``fast_slow = T`` in the ``[pipeline]`` section. CosmoSIS will measure
+    module timings, cache the slow-module DataBlock, and reuse CLASS outputs
+    when only fast parameters change. The cache is invalidated when a
+    parameter used by CLASS changes.
 params:
     version:
         meaning: Version of CLASS to use
@@ -88,6 +94,10 @@ params:
         meaning: Whether to save linear CDM-baryon power spectrum
         type: bool
         default: False
+    reuse_computation:
+        meaning: Reuse CLASS state for identical consecutive inputs
+        type: bool
+        default: False
 inputs:
     cosmological_parameters:
         ombh2:
@@ -129,8 +139,7 @@ inputs:
 outputs:
     cosmological_parameters:
         sigma_8:
-            meaning: Amplitude of linear matter power at 8/h Mpc at z=0.  Only calculated
-                if mode=all
+            meaning: Amplitude of linear matter power at 8/h Mpc at z=0.  Calculated when matter power output is enabled
             type: real
     distances:
         nz:
@@ -168,7 +177,7 @@ outputs:
             meaning: K wavenumbers of samples in Mpc/h. Only if mode=all
             type: real 1d
         p_k:
-            meaning: Matter power spectrum at samples in (Mpc/h)^-3. Only if mode=all
+            meaning: Matter power spectrum at samples in (Mpc/h)^3. Only if mode=all
             type: real 2d
     cmb_cl:
         ell:
